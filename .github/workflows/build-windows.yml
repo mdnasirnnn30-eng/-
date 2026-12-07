@@ -27,7 +27,7 @@ jobs:
           if ($zips.Count -eq 0) { throw 'Base v0.3.9 source archive was not found.' }
           Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath . -Force
           $old = 'Best-Download-Manager-v0.3.9'
-          $new = 'Best-Download-Manager-v0.5.0'
+          $new = 'Best-Download-Manager-v0.4.0'
           if (-not (Test-Path "$old/package.json")) { throw 'Base source ZIP did not contain the expected project folder.' }
           if (Test-Path $new) { Remove-Item $new -Recurse -Force }
           Rename-Item -LiteralPath $old -NewName $new
