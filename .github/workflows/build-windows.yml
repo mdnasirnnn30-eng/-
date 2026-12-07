@@ -1,4 +1,4 @@
-name: Build Best Download Manager for Windows
+name: Build Best Download Manager v0.4.0
 
 on:
   workflow_dispatch:
@@ -20,52 +20,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate and extract v0.3.9 source ZIP
+      - name: Extract base source and apply v0.4.0 browser integration
         shell: pwsh
         run: |
-          $zips = @(Get-ChildItem -Path . -Filter 'Best-Download-Manager-v0.3.9-Windows-CI-Test-Update*.zip' -File -Recurse | Sort-Object LastWriteTime -Descending)
-          if ($zips.Count -eq 0) { throw 'No v0.3.9 source ZIP found. Expected Best-Download-Manager-v0.3.9-Windows-CI-Test-Update*.zip in repository.' }
-          $zip = $zips[0]
-          Write-Host "Using source archive: $($zip.Name) ($($zip.Length) bytes)"
-          Expand-Archive -LiteralPath $zip.FullName -DestinationPath . -Force
-          if (-not (Test-Path 'Best-Download-Manager-v0.3.9/package.json')) {
-            Get-ChildItem -Path . -Directory | ForEach-Object { Write-Host "Extracted directory: $($_.FullName)" }
-            throw 'The archive did not contain Best-Download-Manager-v0.3.9/package.json.'
-          }
+          $zips = @(Get-ChildItem -Path . -Filter 'Best-Download-Manager-v0.3.9-Windows-CI-Test-Update*.zip' -File | Sort-Object LastWriteTime -Descending)
+          if ($zips.Count -eq 0) { throw 'Base v0.3.9 source archive was not found.' }
+          Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath . -Force
+          $old = 'Best-Download-Manager-v0.3.9'
+          $new = 'Best-Download-Manager-v0.4.0'
+          if (-not (Test-Path "$old/package.json")) { throw 'Base source ZIP did not contain the expected project folder.' }
+          if (Test-Path $new) { Remove-Item $new -Recurse -Force }
+          Rename-Item -LiteralPath $old -NewName $new
+          ./overrides/patch-v040.ps1
 
-      - name: Patch Rust async task handling for Tauri runtime
-        shell: pwsh
-        run: |
-          $lib = 'Best-Download-Manager-v0.3.9/src-tauri/src/lib.rs'
-          $source = Get-Content -LiteralPath $lib -Raw
-          $source = $source.Replace('use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt, task::JoinHandle};', "use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt};`nuse tauri::async_runtime::JoinHandle;")
-          $source = $source.Replace('&& e.task.as_ref().map(|t| t.is_finished()).unwrap_or(true)', '')
-          $source = $source.Replace('if e.task.as_ref().map(|t|!t.is_finished()).unwrap_or(false){return Err("Download task is already running".into())}', '')
-          if ($source.Contains('task::JoinHandle') -or $source.Contains('is_finished()')) {
-            throw 'Rust task-handle compatibility patch did not remove all unsupported APIs.'
-          }
-          if (-not $source.Contains('use tauri::async_runtime::JoinHandle;')) {
-            throw 'Tauri JoinHandle import missing after patch.'
-          }
-          Set-Content -LiteralPath $lib -Value $source -NoNewline
-          Write-Host 'Patched task handle type and removed unsupported is_finished() calls; status state is authoritative.'
-          
-      - name: Fix MSI smoke-test executable discovery
-        shell: pwsh
-        run: |
-          $script = 'Best-Download-Manager-v0.3.9/scripts/test-windows-install.ps1'
-          $source = Get-Content -LiteralPath $script -Raw
-          $needle = '$candidates += (Join-Path $env:ProgramFiles ''Best Download Manager\Best Download Manager.exe'')'
-          $insert = @'
-          if ($entry.InstallLocation -and (Test-Path $entry.InstallLocation)) {
-            $candidates += Get-ChildItem -LiteralPath $entry.InstallLocation -Filter '*.exe' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
-          }
-          '@
-          if (-not $source.Contains($needle)) { throw 'Could not find MSI smoke-test candidate insertion point.' }
-          $source = $source.Replace($needle, $insert + "`n" + $needle)
-          Set-Content -LiteralPath $script -Value $source -NoNewline
-          Write-Host 'Updated MSI smoke test to discover the actual installed executable name.'
-          
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -79,35 +46,60 @@ jobs:
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: Best-Download-Manager-v0.3.9/src-tauri -> target
+          workspaces: Best-Download-Manager-v0.4.0/src-tauri -> target
 
       - name: Install NSIS
         shell: pwsh
         run: choco install nsis --yes --no-progress
 
       - name: Install frontend dependencies
-        working-directory: Best-Download-Manager-v0.3.9
+        working-directory: Best-Download-Manager-v0.4.0
         run: npm install --no-audit --no-fund
 
       - name: Validate frontend production build
-        working-directory: Best-Download-Manager-v0.3.9
+        working-directory: Best-Download-Manager-v0.4.0
         run: npm run build
 
       - name: Run Rust unit tests
-        working-directory: Best-Download-Manager-v0.3.9/src-tauri
+        working-directory: Best-Download-Manager-v0.4.0/src-tauri
         run: cargo test
 
       - name: Check Rust backend
-        working-directory: Best-Download-Manager-v0.3.9/src-tauri
+        working-directory: Best-Download-Manager-v0.4.0/src-tauri
         run: cargo check
 
+      - name: Build native messaging host
+        shell: pwsh
+        working-directory: Best-Download-Manager-v0.4.0/src-tauri
+        run: |
+          cargo build --release --bin bdm-native-host
+          New-Item -ItemType Directory -Path resources -Force | Out-Null
+          Copy-Item target/release/bdm-native-host.exe resources/bdm-native-host.exe -Force
+          if (-not (Test-Path resources/bdm-native-host.exe)) { throw 'Native messaging host executable was not produced.' }
+
       - name: Build NSIS EXE and MSI
-        working-directory: Best-Download-Manager-v0.3.9
+        working-directory: Best-Download-Manager-v0.4.0
         run: npm run tauri -- build --bundles nsis,msi
+
+      - name: Fix MSI smoke-test executable discovery
+        shell: pwsh
+        run: |
+          $script = 'Best-Download-Manager-v0.4.0/scripts/test-windows-install.ps1'
+          $source = Get-Content -LiteralPath $script -Raw
+          $needle = '$candidates += (Join-Path $env:ProgramFiles ''Best Download Manager\Best Download Manager.exe'')'
+          $insert = @'
+          if ($entry.InstallLocation -and (Test-Path $entry.InstallLocation)) {
+            $candidates += Get-ChildItem -LiteralPath $entry.InstallLocation -Filter '*.exe' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          }
+          '@
+          if (-not $source.Contains($needle)) { throw 'Could not find MSI smoke-test candidate insertion point.' }
+          $source = $source.Replace($needle, $insert + "`n" + $needle)
+          Set-Content -LiteralPath $script -Value $source -NoNewline
+          Write-Host 'MSI smoke test will discover the installed executable and native host.'
 
       - name: Smoke-test MSI install, launch, and uninstall
         shell: pwsh
-        working-directory: Best-Download-Manager-v0.3.9
+        working-directory: Best-Download-Manager-v0.4.0
         run: |
           $msi = Get-ChildItem 'src-tauri/target/release/bundle/msi/*.msi' | Select-Object -First 1
           if (-not $msi) { throw 'MSI installer missing before smoke test.' }
@@ -115,7 +107,7 @@ jobs:
 
       - name: Verify installer files and create SHA-256 checksums
         shell: pwsh
-        working-directory: Best-Download-Manager-v0.3.9
+        working-directory: Best-Download-Manager-v0.4.0
         run: |
           $bundle = 'src-tauri/target/release/bundle'
           $files = Get-ChildItem $bundle -Recurse -File | Where-Object { $_.Extension -in '.exe','.msi' }
@@ -123,13 +115,13 @@ jobs:
           if (-not ($files | Where-Object Extension -eq '.msi')) { throw 'MSI installer missing.' }
           $files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)" } | Set-Content "$bundle/SHA256SUMS.txt"
 
-      - name: Upload Windows installers
+      - name: Upload Windows installers and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: Best-Download-Manager-v0.3.9-Windows-x64
+          name: Best-Download-Manager-v0.4.0-Windows-x64
           path: |
-            Best-Download-Manager-v0.3.9/src-tauri/target/release/bundle/nsis/*.exe
-            Best-Download-Manager-v0.3.9/src-tauri/target/release/bundle/msi/*.msi
-            Best-Download-Manager-v0.3.9/src-tauri/target/release/bundle/SHA256SUMS.txt
+            Best-Download-Manager-v0.4.0/src-tauri/target/release/bundle/nsis/*.exe
+            Best-Download-Manager-v0.4.0/src-tauri/target/release/bundle/msi/*.msi
+            Best-Download-Manager-v0.4.0/src-tauri/target/release/bundle/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
