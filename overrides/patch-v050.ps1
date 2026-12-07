@@ -5,7 +5,7 @@ if(-not(Test-Path "$root/src-tauri/src/lib.rs")){throw 'v0.5.0 source folder mis
 # Version the desktop app and native messaging host.
 $pkg=Get-Content "$root/package.json" -Raw|ConvertFrom-Json;$pkg.version='0.5.0';$pkg|ConvertTo-Json -Depth 20|Set-Content "$root/package.json" -Encoding UTF8
 $tauriPath="$root/src-tauri/tauri.conf.json";$tauri=Get-Content $tauriPath -Raw|ConvertFrom-Json;$tauri.version='0.5.0'
-$resources=@{};if($tauri.bundle.resources -is [System.Collections.IDictionary]){$tauri.bundle.resources.GetEnumerator()|%{$resources[$_.Key]=$_.Value}}elseif($tauri.bundle.resources -is [array]){foreach($x in $tauri.bundle.resources){$resources[$x]=$x}}
+$resources=@{};if($tauri.bundle.resources -is [System.Collections.IDictionary]){$tauri.bundle.resources.GetEnumerator()|%{$resources[$_.Key]=$_.Value}}elseif($tauri.bundle.resources -is [array]){foreach($x in $tauri.bundle.resources){$resources[$x]=$x}}elseif($null -ne $tauri.bundle.resources){$tauri.bundle.resources.PSObject.Properties|%{$resources[$_.Name]=$_.Value}}
 $resources['resources/yt-dlp.exe']='yt-dlp.exe';$resources['resources/ffmpeg']='ffmpeg'
 $tauri.bundle.resources=$resources;$tauri|ConvertTo-Json -Depth 40|Set-Content $tauriPath -Encoding UTF8
 $nativeCargo="$root/native-host/Cargo.toml";$nc=Get-Content $nativeCargo -Raw -ErrorAction SilentlyContinue;if($nc){$nc=$nc.Replace('version = "0.4.0"','version = "0.5.0"');Set-Content $nativeCargo $nc -Encoding UTF8}
