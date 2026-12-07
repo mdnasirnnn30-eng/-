@@ -28,10 +28,10 @@ $lib = Get-Content $libPath -Raw
 $lib = $lib.Replace('use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt, task::JoinHandle};', ('use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt};' + $nl + 'use tauri::async_runtime::JoinHandle;'))
 $lib = $lib.Replace(' && e.task.as_ref().map(|t| t.is_finished()).unwrap_or(true)', '')
 $lib = $lib.Replace('if e.task.as_ref().map(|t|!t.is_finished()).unwrap_or(false){return Err("Download task is already running".into())}', '')
-$addStart = $lib.IndexOf(('#[tauri::command]' + $nl + 'async fn add_download('))
-if ($addStart -lt 0) { $addStart = $lib.IndexOf(("#[tauri::command]" + $crlf + "async fn add_download(")) }
-$nowStart = $lib.IndexOf('fn now_ms()', $addStart)
-if ($addStart -lt 0 -or $nowStart -lt 0) { throw 'Cannot locate add_download replacement range.' }
+$addFn = $lib.IndexOf('async fn add_download(')
+$addStart = if ($addFn -ge 0) { $lib.LastIndexOf('#[tauri::command]', $addFn) } else { -1 }
+$nowStart = $lib.IndexOf('fn now_ms()')
+if ($addStart -lt 0 -or $addFn -lt 0 -or $nowStart -lt 0) { throw 'Cannot locate add_download replacement range.' }
 $newAdd = @'
 async fn enqueue_download(app:AppHandle,state:Shared,url:String,directory:Option<String>,scheduled_at:Option<u64>)->Result<String,String>{
  let parsed=reqwest::Url::parse(&url).map_err(|e|e.to_string())?;if !["http","https"].contains(&parsed.scheme()){return Err("Only HTTP and HTTPS URLs are supported".into())}
