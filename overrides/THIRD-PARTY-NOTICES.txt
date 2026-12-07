@@ -1,0 +1,22 @@
+Best Download Manager v0.5.0 — Third-party component notices
+
+This build bundles third-party tools. Their licenses remain separate from the Best Download Manager application.
+
+1) yt-dlp
+- Project: https://github.com/yt-dlp/yt-dlp
+- License: GNU General Public License v3.0 or later (GPL-3.0-or-later).
+- Source code and license: https://github.com/yt-dlp/yt-dlp
+- This build obtains the official Windows executable from the project's latest GitHub release.
+
+2) FFmpeg / FFprobe
+- Project: https://ffmpeg.org/
+- Build provider: https://www.gyan.dev/ffmpeg/builds/
+- The Windows essentials build used here is a GPL build. See the build's included license/configuration information and the FFmpeg source corresponding to that build at https://www.gyan.dev/ffmpeg/builds/ .
+- FFmpeg source: https://git.ffmpeg.org/ffmpeg.git
+
+3) Deno runtime
+- Project: https://github.com/denoland/deno
+- License: MIT.
+- Source code and license: https://github.com/denoland/deno
+
+The exact upstream versions are recorded in the GitHub Actions build log and should be retained with each release. These components are provided for downloading and processing content that the user is authorized to save. DRM-protected streams are not supported.
