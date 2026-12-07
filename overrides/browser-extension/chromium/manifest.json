@@ -1,11 +1,19 @@
 {
   "manifest_version": 3,
   "name": "Best Download Manager Integration",
-  "version": "0.4.0",
-  "description": "Sends browser downloads to Best Download Manager.",
+  "version": "0.5.0",
+  "description": "Captures browser downloads and detects supported video players for Best Download Manager.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoXmg2vmCh5G3oU3psGo0LYsoVU7DOLSZVAkYaJ8fkQjxRcygU/wJLtVK4HHbrFcsgxAPOVmH1eZnEqymbixovZ30TJ3P76a5crf2RNc/akGXw2vWGimqu4xZlQv2w9/Xl+YChYeoUYg81LAmC3zd61Qo6wRObzJnrMzlVdVGw1VwImj4dYbKmoKeFFP+N+84CgS95erKzXt3DwAXb9+wRkdGoAx7/4KiPfKwRU5Xbby51heguD7CkwAQ3HsJBym7s6Zn+hrkE0Fwcph6DXaDkNhYcgGfYy75j92QFFpqZzoPE7b379apzIewEIfBmfZ5Sp+ELSBvOxdWvKcmcl2OwQIDAQAB",
   "permissions": ["downloads", "nativeMessaging", "storage", "notifications"],
+  "host_permissions": ["*://*/*"],
   "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["*://*/*"],
+    "js": ["video-overlay.js"],
+    "run_at": "document_idle",
+    "all_frames": true,
+    "match_about_blank": true
+  }],
   "action": { "default_popup": "popup.html", "default_title": "Best Download Manager" },
   "icons": { "128": "icon.png" }
 }
