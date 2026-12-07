@@ -16,12 +16,12 @@ Set-Content $cargoPath $cargo -Encoding UTF8
 $tauriPath = "$root/src-tauri/tauri.conf.json"
 $tauri = Get-Content $tauriPath -Raw | ConvertFrom-Json
 $tauri.version = '0.4.0'
-$tauri.bundle.resources = @{
+$tauri.bundle | Add-Member -NotePropertyName resources -NotePropertyValue @{
   'resources/bdm-native-host.exe' = 'bdm-native-host.exe'
   '../browser-extension/chromium' = 'browser-extension/chromium'
   '../browser-extension/firefox' = 'browser-extension/firefox'
   '../scripts/Register-Browser-Integration.ps1' = 'Register-Browser-Integration.ps1'
-}
+} -Force
 $tauri | ConvertTo-Json -Depth 30 | Set-Content $tauriPath -Encoding UTF8
 $libPath = "$root/src-tauri/src/lib.rs"
 $lib = Get-Content $libPath -Raw
