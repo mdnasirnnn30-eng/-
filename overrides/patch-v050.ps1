@@ -9,6 +9,11 @@ $resources=@{};if($tauri.bundle.resources -is [System.Collections.IDictionary]){
 $resources['resources/yt-dlp.exe']='yt-dlp.exe';$resources['resources/deno.exe']='deno.exe';$resources['resources/ffmpeg']='ffmpeg';$resources['resources/THIRD-PARTY-NOTICES.txt']='THIRD-PARTY-NOTICES.txt'
 $tauri.bundle.resources=$resources;$tauri|ConvertTo-Json -Depth 40|Set-Content $tauriPath -Encoding UTF8
 Copy-Item 'overrides/THIRD-PARTY-NOTICES.txt' "$root/src-tauri/resources/THIRD-PARTY-NOTICES.txt" -Force
+# Synchronize the Rust crate version with the desktop package version.
+$cargoPath="$root/src-tauri/Cargo.toml"
+$cargo=Get-Content $cargoPath -Raw
+$cargo=[regex]::Replace($cargo,'(?m)^(version\s*=\s*)"[^"]+"' ,'$1"0.5.0"',1)
+Set-Content $cargoPath $cargo -Encoding UTF8
 $nativeCargo="$root/native-host/Cargo.toml";$nc=Get-Content $nativeCargo -Raw -ErrorAction SilentlyContinue;if($nc){$nc=$nc.Replace('version = "0.4.0"','version = "0.5.0"');Set-Content $nativeCargo $nc -Encoding UTF8}
 $native="$root/native-host/src/main.rs";if(Test-Path $native){$n=Get-Content $native -Raw;$n=$n.Replace('version = "0.4.0"','version = "0.5.0"');Set-Content $native $n -Encoding UTF8}
 $libPath="$root/src-tauri/src/lib.rs";$lib=Get-Content $libPath -Raw
@@ -36,7 +41,7 @@ $lib=$lib.Replace('let capture=args.windows(2).find(|pair|pair[0]=="--capture-ur
 $lib=$lib.Replace('fn run_with_capture(initial_capture:Option<String>){','fn run_with_capture(initial_capture:Option<String>,initial_video_capture:Option<(String,String)>){')
 $lib=$lib.Replace('if let Some(pos)=argv.iter().position(|arg|arg=="--capture-url") { if let Some(url)=argv.get(pos+1) { let _=app.emit("capture-download",url.clone()); } }','if let Some(pos)=argv.iter().position(|arg|arg=="--capture-url") { if let Some(url)=argv.get(pos+1) { let _=app.emit("capture-download",url.clone()); } }' + $nl + '  if let Some(pos)=argv.iter().position(|arg|arg=="--capture-video") { if let (Some(url),Some(quality))=(argv.get(pos+1),argv.get(pos+2)) { let _=start_video_download(app.clone(),url.clone(),quality.clone()); } }')
 $lib=$lib.Replace('if let Some(url)=initial_capture.clone(){let h=handle.clone();let s=store.clone();tauri::async_runtime::spawn(async move{let _=enqueue_download(h,s,url,None,None).await;});}','if let Some(url)=initial_capture.clone(){let h=handle.clone();let s=store.clone();tauri::async_runtime::spawn(async move{let _=enqueue_download(h,s,url,None,None).await;});}' + $nl + '  if let Some((url,quality))=initial_video_capture.clone(){let h=handle.clone();tauri::async_runtime::spawn(async move{let _=start_video_download(h,url,quality);});}')
-$lib=$lib.Replace('set_download_limit,set_max_concurrent])','set_download_limit,set_max_concurrent,download_video])')
+$lib=$lib.Replace('set_download_limit,set_max_concurrent])','set_download_limit,set_max_concurrent,download_video,])')
 if($lib -notmatch 'download_video\]\)'){throw 'Could not register download_video Tauri command.'}
 Set-Content $libPath $lib -Encoding UTF8
 Write-Host 'Applied v0.5.0 yt-dlp/FFmpeg and video capture integration.'
