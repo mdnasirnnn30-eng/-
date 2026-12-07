@@ -1,0 +1,91 @@
+name: Build Best Download Manager for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bdm-windows-build
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate and extract v0.3.9 source ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter 'Best-Download-Manager-v0.3.9-Windows-CI-Test-Update.zip' -Recurse | Select-Object -First 1
+          if (-not $zip) { throw 'Upload Best-Download-Manager-v0.3.9-Windows-CI-Test-Update.zip to the repository root first.' }
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath . -Force
+          if (-not (Test-Path 'Best-Download-Manager-v0.3.9/package.json')) { throw 'The ZIP does not contain the expected v0.3.9 project folder.' }
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Best-Download-Manager-v0.3.9/package-lock.json
+
+      - name: Set up Rust MSVC x64
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Best-Download-Manager-v0.3.9/src-tauri -> target
+
+      - name: Install NSIS
+        shell: pwsh
+        run: choco install nsis --yes --no-progress
+
+      - name: Install frontend dependencies
+        working-directory: Best-Download-Manager-v0.3.9
+        run: npm install --no-audit --no-fund
+
+      - name: Validate frontend production build
+        working-directory: Best-Download-Manager-v0.3.9
+        run: npm run build
+
+      - name: Run Rust unit tests
+        working-directory: Best-Download-Manager-v0.3.9/src-tauri
+        run: cargo test
+
+      - name: Check Rust backend
+        working-directory: Best-Download-Manager-v0.3.9/src-tauri
+        run: cargo check
+
+      - name: Build NSIS EXE and MSI
+        working-directory: Best-Download-Manager-v0.3.9
+        run: npm run tauri -- build --bundles nsis,msi
+
+      - name: Verify installer files and create SHA-256 checksums
+        shell: pwsh
+        working-directory: Best-Download-Manager-v0.3.9
+        run: |
+          $bundle = 'src-tauri/target/release/bundle'
+          $files = Get-ChildItem $bundle -Recurse -File | Where-Object { $_.Extension -in '.exe','.msi' }
+          if (-not ($files | Where-Object Extension -eq '.exe')) { throw 'NSIS EXE installer missing.' }
+          if (-not ($files | Where-Object Extension -eq '.msi')) { throw 'MSI installer missing.' }
+          $files | ForEach-Object { "$( (Get-FileHash $_.FullName -Algorithm SHA256).Hash )  $($_.Name)" } | Set-Content "$bundle/SHA256SUMS.txt"
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: Best-Download-Manager-v0.3.9-Windows-x64
+          path: |
+            Best-Download-Manager-v0.3.9/src-tauri/target/release/bundle/nsis/*.exe
+            Best-Download-Manager-v0.3.9/src-tauri/target/release/bundle/msi/*.msi
+            Best-Download-Manager-v0.3.9/src-tauri/target/release/bundle/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
