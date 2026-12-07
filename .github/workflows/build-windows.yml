@@ -60,6 +60,18 @@ jobs:
         working-directory: Best-Download-Manager-v0.4.0
         run: npm run build
 
+      - name: Build native messaging host
+        working-directory: Best-Download-Manager-v0.4.0/native-host
+        run: cargo build --release
+
+      - name: Stage native messaging host resource
+        shell: pwsh
+        working-directory: Best-Download-Manager-v0.4.0
+        run: |
+          New-Item -ItemType Directory -Path src-tauri/resources -Force | Out-Null
+          Copy-Item native-host/target/release/bdm-native-host.exe src-tauri/resources/bdm-native-host.exe -Force
+          if (-not (Test-Path src-tauri/resources/bdm-native-host.exe)) { throw 'Native messaging host executable was not produced.' }
+
       - name: Run Rust unit tests
         working-directory: Best-Download-Manager-v0.4.0/src-tauri
         run: cargo test
@@ -67,15 +79,6 @@ jobs:
       - name: Check Rust backend
         working-directory: Best-Download-Manager-v0.4.0/src-tauri
         run: cargo check
-
-      - name: Build native messaging host
-        shell: pwsh
-        working-directory: Best-Download-Manager-v0.4.0/src-tauri
-        run: |
-          cargo build --release --bin bdm-native-host
-          New-Item -ItemType Directory -Path resources -Force | Out-Null
-          Copy-Item target/release/bdm-native-host.exe resources/bdm-native-host.exe -Force
-          if (-not (Test-Path resources/bdm-native-host.exe)) { throw 'Native messaging host executable was not produced.' }
 
       - name: Build NSIS EXE and MSI
         working-directory: Best-Download-Manager-v0.4.0
