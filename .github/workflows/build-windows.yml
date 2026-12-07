@@ -32,8 +32,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: Best-Download-Manager-v0.3.9/package-lock.json
 
       - name: Set up Rust MSVC x64
         uses: dtolnay/rust-toolchain@stable
@@ -68,6 +66,14 @@ jobs:
       - name: Build NSIS EXE and MSI
         working-directory: Best-Download-Manager-v0.3.9
         run: npm run tauri -- build --bundles nsis,msi
+
+      - name: Smoke-test MSI install, launch, and uninstall
+        shell: pwsh
+        working-directory: Best-Download-Manager-v0.3.9
+        run: |
+          $msi = Get-ChildItem 'src-tauri/target/release/bundle/msi/*.msi' | Select-Object -First 1
+          if (-not $msi) { throw 'MSI installer missing before smoke test.' }
+          ./scripts/test-windows-install.ps1 -MsiPath $msi.FullName
 
       - name: Verify installer files and create SHA-256 checksums
         shell: pwsh
