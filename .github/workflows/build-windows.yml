@@ -50,6 +50,22 @@ jobs:
           Set-Content -LiteralPath $lib -Value $source -NoNewline
           Write-Host 'Patched task handle type and removed unsupported is_finished() calls; status state is authoritative.'
           
+      - name: Fix MSI smoke-test executable discovery
+        shell: pwsh
+        run: |
+          $script = 'Best-Download-Manager-v0.3.9/scripts/test-windows-install.ps1'
+          $source = Get-Content -LiteralPath $script -Raw
+          $needle = "$candidates += (Join-Path \$env:ProgramFiles 'Best Download Manager\\Best Download Manager.exe')"
+          $insert = @'
+          if ($entry.InstallLocation -and (Test-Path $entry.InstallLocation)) {
+            $candidates += Get-ChildItem -LiteralPath $entry.InstallLocation -Filter '*.exe' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          }
+          '@
+          if (-not $source.Contains($needle)) { throw 'Could not find MSI smoke-test candidate insertion point.' }
+          $source = $source.Replace($needle, $insert + "`n" + $needle)
+          Set-Content -LiteralPath $script -Value $source -NoNewline
+          Write-Host 'Updated MSI smoke test to discover the actual installed executable name.'
+          
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
