@@ -1,11 +1,18 @@
 {
   "manifest_version": 2,
   "name": "Best Download Manager Integration",
-  "version": "0.4.0",
-  "description": "Sends browser downloads to Best Download Manager.",
+  "version": "0.5.0",
+  "description": "Captures browser downloads and detects supported video players for Best Download Manager.",
   "browser_specific_settings": { "gecko": { "id": "bestdownloadmanager@mdnasirnnn30-eng" } },
-  "permissions": ["downloads", "nativeMessaging", "storage", "notifications"],
+  "permissions": ["downloads", "nativeMessaging", "storage", "notifications", "*://*/*"],
   "background": { "scripts": ["background.js"] },
+  "content_scripts": [{
+    "matches": ["*://*/*"],
+    "js": ["video-overlay.js"],
+    "run_at": "document_idle",
+    "all_frames": true,
+    "match_about_blank": true
+  }],
   "browser_action": { "default_popup": "popup.html", "default_title": "Best Download Manager" },
   "icons": { "48": "icon.png", "96": "icon.png" }
 }
