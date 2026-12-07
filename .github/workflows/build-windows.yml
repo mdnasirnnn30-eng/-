@@ -89,6 +89,8 @@ jobs:
         run: |
           node --check overrides/browser-extension/chromium/background.js
           node --check overrides/browser-extension/chromium/video-overlay.js
+          node --check overrides/browser-extension/firefox/background.js
+          node --check overrides/browser-extension/firefox/video-overlay.js
           Get-Content overrides/browser-extension/chromium/manifest.json -Raw | ConvertFrom-Json | Out-Null
           Get-Content overrides/browser-extension/firefox/manifest.json -Raw | ConvertFrom-Json | Out-Null
 
