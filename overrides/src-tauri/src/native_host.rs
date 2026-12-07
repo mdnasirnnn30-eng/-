@@ -28,6 +28,8 @@ fn handle(message:Value)->Value{
    if !["http","https"].contains(&parsed.scheme()){return json!({"accepted":false,"error":"Only HTTP and HTTPS video pages are supported"})}
    let quality=message.get("quality").and_then(Value::as_str).unwrap_or("best");
    if !["best","2160","1440","1080","720","480","360"].contains(&quality){return json!({"accepted":false,"error":"Unsupported video quality"})}
+   let host_dir=match std::env::current_exe().ok().and_then(|p|p.parent().map(|x|x.to_path_buf())){Some(v)=>v,None=>return json!({"accepted":false,"error":"Cannot locate installed video tools"})};
+   if !host_dir.join("yt-dlp.exe").is_file() || !host_dir.join("deno.exe").is_file() || !host_dir.join("ffmpeg").join("ffmpeg.exe").is_file(){return json!({"accepted":false,"error":"Video tools are missing. Repair or reinstall Best Download Manager."})}
    let exe=match desktop_exe(){Ok(v)=>v,Err(e)=>return json!({"accepted":false,"error":e.to_string()})};
    match Command::new(exe).arg("--capture-video").arg(url).arg(quality).spawn(){Ok(_)=>json!({"accepted":true}),Err(e)=>json!({"accepted":false,"error":format!("Could not start desktop app: {e}")})}
   },
