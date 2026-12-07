@@ -55,7 +55,7 @@ jobs:
         run: |
           $script = 'Best-Download-Manager-v0.3.9/scripts/test-windows-install.ps1'
           $source = Get-Content -LiteralPath $script -Raw
-          $needle = "$candidates += (Join-Path \$env:ProgramFiles 'Best Download Manager\\Best Download Manager.exe')"
+          $needle = '$candidates += (Join-Path $env:ProgramFiles ''Best Download Manager\Best Download Manager.exe'')'
           $insert = @'
           if ($entry.InstallLocation -and (Test-Path $entry.InstallLocation)) {
             $candidates += Get-ChildItem -LiteralPath $entry.InstallLocation -Filter '*.exe' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
