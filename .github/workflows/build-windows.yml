@@ -33,6 +33,23 @@ jobs:
             throw 'The archive did not contain Best-Download-Manager-v0.3.9/package.json.'
           }
 
+      - name: Apply Rust JoinHandle compatibility fix
+        shell: pwsh
+        run: |
+          $lib = 'Best-Download-Manager-v0.3.9/src-tauri/src/lib.rs'
+          $source = Get-Content -LiteralPath $lib -Raw
+          $wrong = 'use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt, task::JoinHandle};'
+          $right = "use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt};`nuse tauri::async_runtime::JoinHandle;"
+          if ($source.Contains($wrong)) {
+            $source = $source.Replace($wrong, $right)
+            Set-Content -LiteralPath $lib -Value $source -NoNewline
+            Write-Host 'Fixed JoinHandle import: use Tauri async runtime handle type.'
+          } elseif ($source.Contains('use tauri::async_runtime::JoinHandle;')) {
+            Write-Host 'JoinHandle fix already present.'
+          } else {
+            throw 'Expected JoinHandle import was not found; source changed unexpectedly.'
+          }
+
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
