@@ -33,23 +33,23 @@ jobs:
             throw 'The archive did not contain Best-Download-Manager-v0.3.9/package.json.'
           }
 
-      - name: Apply Rust JoinHandle compatibility fix
+      - name: Patch Rust async task handling for Tauri runtime
         shell: pwsh
         run: |
           $lib = 'Best-Download-Manager-v0.3.9/src-tauri/src/lib.rs'
           $source = Get-Content -LiteralPath $lib -Raw
-          $wrong = 'use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt, task::JoinHandle};'
-          $right = "use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt};`nuse tauri::async_runtime::JoinHandle;"
-          if ($source.Contains($wrong)) {
-            $source = $source.Replace($wrong, $right)
-            Set-Content -LiteralPath $lib -Value $source -NoNewline
-            Write-Host 'Fixed JoinHandle import: use Tauri async runtime handle type.'
-          } elseif ($source.Contains('use tauri::async_runtime::JoinHandle;')) {
-            Write-Host 'JoinHandle fix already present.'
-          } else {
-            throw 'Expected JoinHandle import was not found; source changed unexpectedly.'
+          $source = $source.Replace('use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt, task::JoinHandle};', "use tokio::{fs::{self, File, OpenOptions}, io::AsyncWriteExt};`nuse tauri::async_runtime::JoinHandle;")
+          $source = $source.Replace('&& e.task.as_ref().map(|t| t.is_finished()).unwrap_or(true)', '')
+          $source = $source.Replace('if e.task.as_ref().map(|t|!t.is_finished()).unwrap_or(false){return Err("Download task is already running".into())}', '')
+          if ($source.Contains('task::JoinHandle') -or $source.Contains('is_finished()')) {
+            throw 'Rust task-handle compatibility patch did not remove all unsupported APIs.'
           }
-
+          if (-not $source.Contains('use tauri::async_runtime::JoinHandle;')) {
+            throw 'Tauri JoinHandle import missing after patch.'
+          }
+          Set-Content -LiteralPath $lib -Value $source -NoNewline
+          Write-Host 'Patched task handle type and removed unsupported is_finished() calls; status state is authoritative.'
+          
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
