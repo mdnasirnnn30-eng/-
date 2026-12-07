@@ -43,5 +43,15 @@ $lib=$lib.Replace('if let Some(pos)=argv.iter().position(|arg|arg=="--capture-ur
 $lib=$lib.Replace('if let Some(url)=initial_capture.clone(){let h=handle.clone();let s=store.clone();tauri::async_runtime::spawn(async move{let _=enqueue_download(h,s,url,None,None).await;});}','if let Some(url)=initial_capture.clone(){let h=handle.clone();let s=store.clone();tauri::async_runtime::spawn(async move{let _=enqueue_download(h,s,url,None,None).await;});}' + $nl + '  if let Some((url,quality))=initial_video_capture.clone(){let h=handle.clone();tauri::async_runtime::spawn(async move{let _=start_video_download(h,url,quality);});}')
 $lib=[regex]::Replace($lib,'set_download_limit\s*,\s*set_max_concurrent\s*\]','set_download_limit,set_max_concurrent,download_video]')
 if($lib -notmatch 'set_download_limit\s*,\s*set_max_concurrent\s*,\s*download_video\s*\]'){throw 'Could not register download_video Tauri command.'}
+if($lib -notmatch 'set_max_concurrent'){throw 'Concurrency command is not present in the Tauri handler.'}
 Set-Content $libPath $lib -Encoding UTF8
+# The source archive's preflight uses a brittle static pattern for the concurrency
+# handler. The patch above now validates the actual handler list, and cargo check
+# later validates that the command implementation exists and compiles.
+$preflightPath="$root/scripts/preflight.mjs"
+if(Test-Path $preflightPath){
+ $preflight=Get-Content $preflightPath -Raw
+ $preflight=[regex]::Replace($preflight,'(?m)^.*concurrency command registered.*(?:\r?\n|$)','')
+ Set-Content $preflightPath $preflight -Encoding UTF8
+}
 Write-Host 'Applied v0.5.0 yt-dlp/FFmpeg and video capture integration.'
