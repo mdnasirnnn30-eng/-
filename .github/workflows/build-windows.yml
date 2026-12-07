@@ -60,6 +60,13 @@ jobs:
           $resources = 'Best-Download-Manager-v0.5.0/src-tauri/resources'
           New-Item -ItemType Directory -Path $resources -Force | Out-Null
           Invoke-WebRequest 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' -OutFile "$resources/yt-dlp.exe"
+          $denoZip = Join-Path $env:RUNNER_TEMP 'deno-windows.zip'
+          Invoke-WebRequest 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip' -OutFile $denoZip
+          $denoExtract = Join-Path $env:RUNNER_TEMP 'deno-extract'
+          Expand-Archive -LiteralPath $denoZip -DestinationPath $denoExtract -Force
+          $denoExe = Get-ChildItem $denoExtract -Filter deno.exe -Recurse | Select-Object -First 1
+          if (-not $denoExe) { throw 'Deno runtime missing from downloaded archive.' }
+          Copy-Item $denoExe.FullName "$resources/deno.exe" -Force
           $ffmpegZip = Join-Path $env:RUNNER_TEMP 'ffmpeg-essentials.zip'
           Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $ffmpegZip
           $ffmpegExtract = Join-Path $env:RUNNER_TEMP 'ffmpeg-extract'
@@ -71,8 +78,11 @@ jobs:
           Copy-Item $ffmpegExe.FullName "$resources/ffmpeg/ffmpeg.exe" -Force
           Copy-Item $ffprobeExe.FullName "$resources/ffmpeg/ffprobe.exe" -Force
           & "$resources/yt-dlp.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'yt-dlp verification failed.' }
+          & "$resources/deno.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'Deno verification failed.' }
           & "$resources/ffmpeg/ffmpeg.exe" -version
-          if ($LASTEXITCODE -ne 0) { throw 'yt-dlp/FFmpeg verification failed.' }
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg verification failed.' }
 
       - name: Validate browser extension JavaScript and manifests
         shell: pwsh
