@@ -11,7 +11,6 @@ $cargoPath = "$root/src-tauri/Cargo.toml"
 $cargo = Get-Content $cargoPath -Raw
 $cargo = $cargo.Replace('version = "0.3.9"', 'version = "0.4.0"')
 if ($cargo -notmatch 'tauri-plugin-single-instance') { $cargo = $cargo.Replace('tauri-plugin-dialog = "2"', ('tauri-plugin-dialog = "2"' + $nl + 'tauri-plugin-single-instance = "2"')) }
-if ($cargo -notmatch 'name = "bdm-native-host"') { $cargo += ($nl + '[[bin]]' + $nl + 'name = "bdm-native-host"' + $nl + 'path = "src/native_host.rs"' + $nl) }
 Set-Content $cargoPath $cargo -Encoding UTF8
 $tauriPath = "$root/src-tauri/tauri.conf.json"
 $tauri = Get-Content $tauriPath -Raw | ConvertFrom-Json
@@ -89,7 +88,10 @@ if ($app.Contains($oldEffect)) { $app = $app.Replace($oldEffect,$newEffect) } el
 $app = $app.Replace('v0.3.9','v0.4.0')
 Set-Content $appPath $app -Encoding UTF8
 New-Item -ItemType Directory -Path "$root/src-tauri/src" -Force | Out-Null
-Copy-Item 'overrides/src-tauri/src/native_host.rs' "$root/src-tauri/src/native_host.rs" -Force
+New-Item -ItemType Directory -Path "$root/native-host/src" -Force | Out-Null
+Copy-Item 'overrides/native-host/Cargo.toml' "$root/native-host/Cargo.toml" -Force
+Copy-Item 'overrides/src-tauri/src/native_host.rs' "$root/native-host/src/main.rs" -Force
+New-Item -ItemType Directory -Path "$root/src-tauri/resources" -Force | Out-Null
 Copy-Item 'overrides/browser-extension' "$root/browser-extension" -Recurse -Force
 Copy-Item 'overrides/scripts/Register-Browser-Integration.ps1' "$root/scripts/Register-Browser-Integration.ps1" -Force
 Copy-Item "$root/src-tauri/icons/icon.png" "$root/browser-extension/chromium/icon.png" -Force
