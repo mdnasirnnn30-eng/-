@@ -6,8 +6,9 @@ if(-not(Test-Path "$root/src-tauri/src/lib.rs")){throw 'v0.5.0 source folder mis
 $pkg=Get-Content "$root/package.json" -Raw|ConvertFrom-Json;$pkg.version='0.5.0';$pkg|ConvertTo-Json -Depth 20|Set-Content "$root/package.json" -Encoding UTF8
 $tauriPath="$root/src-tauri/tauri.conf.json";$tauri=Get-Content $tauriPath -Raw|ConvertFrom-Json;$tauri.version='0.5.0'
 $resources=@{};if($tauri.bundle.resources -is [System.Collections.IDictionary]){$tauri.bundle.resources.GetEnumerator()|%{$resources[$_.Key]=$_.Value}}elseif($tauri.bundle.resources -is [array]){foreach($x in $tauri.bundle.resources){$resources[$x]=$x}}elseif($null -ne $tauri.bundle.resources){$tauri.bundle.resources.PSObject.Properties|%{$resources[$_.Name]=$_.Value}}
-$resources['resources/yt-dlp.exe']='yt-dlp.exe';$resources['resources/ffmpeg']='ffmpeg'
+$resources['resources/yt-dlp.exe']='yt-dlp.exe';$resources['resources/deno.exe']='deno.exe';$resources['resources/ffmpeg']='ffmpeg'
 $tauri.bundle.resources=$resources;$tauri|ConvertTo-Json -Depth 40|Set-Content $tauriPath -Encoding UTF8
+Copy-Item 'overrides/THIRD-PARTY-NOTICES.txt' "$root/THIRD-PARTY-NOTICES.txt" -Force
 $nativeCargo="$root/native-host/Cargo.toml";$nc=Get-Content $nativeCargo -Raw -ErrorAction SilentlyContinue;if($nc){$nc=$nc.Replace('version = "0.4.0"','version = "0.5.0"');Set-Content $nativeCargo $nc -Encoding UTF8}
 $native="$root/native-host/src/main.rs";if(Test-Path $native){$n=Get-Content $native -Raw;$n=$n.Replace('version = "0.4.0"','version = "0.5.0"');Set-Content $native $n -Encoding UTF8}
 $libPath="$root/src-tauri/src/lib.rs";$lib=Get-Content $libPath -Raw
@@ -22,7 +23,7 @@ fn start_video_download(app:AppHandle,url:String,quality:String)->Result<(),Stri
  let ffmpeg=resources.join("ffmpeg");if !ffmpeg.join("ffmpeg.exe").is_file(){return Err("FFmpeg is missing from the installation".into())}
  let downloads=app.path().download_dir().map_err(|e|e.to_string())?;std::fs::create_dir_all(&downloads).map_err(|e|e.to_string())?;
  let output=downloads.join("%(title).180B [%(id)s].%(ext)s");
- std::process::Command::new(ytdlp).arg("--no-playlist").arg("--windows-filenames").arg("--ffmpeg-location").arg(ffmpeg).arg("-f").arg(format).arg("--merge-output-format").arg("mp4").arg("-o").arg(output).arg(url).spawn().map_err(|e|format!("Could not start yt-dlp: {e}"))?;
+ std::process::Command::new(ytdlp).arg("--no-playlist").arg("--windows-filenames").arg("--ffmpeg-location").arg(ffmpeg).arg("--js-runtimes").arg(format!("deno:{}",resources.join("deno.exe").display())).arg("-f").arg(format).arg("--merge-output-format").arg("mp4").arg("-o").arg(output).arg(url).spawn().map_err(|e|format!("Could not start yt-dlp: {e}"))?;
  Ok(())
 }
 #[tauri::command]
