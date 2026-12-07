@@ -102,8 +102,12 @@ jobs:
             Write-Warning "YouTube sample $videoId was unavailable; trying the next sample."
           }
           if (-not $youtubePassed) {
-            Write-Warning 'Live YouTube extraction could not be verified because all public sample videos were unavailable. Continuing with build and local FFmpeg tests; this is not a successful live YouTube test.'
+            Write-Warning 'Live YouTube extraction could not be verified because YouTube required sign-in or the sample was unavailable. Continuing with build and local FFmpeg tests; this is not a successful live YouTube test.'
           }
+          # A failed optional live sample leaves LASTEXITCODE=1 in PowerShell.
+          # Reset it explicitly so an unavailable public sample does not fail the CI step.
+          $global:LASTEXITCODE = 0
+          Write-Host 'Dependency and local FFmpeg verification completed; live YouTube access remains unverified.'
 
       - name: Validate browser extension JavaScript and manifests
         shell: pwsh
