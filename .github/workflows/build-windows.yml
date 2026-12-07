@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bdm-windows-build
+  group: bdm-windows-v050-build
   cancel-in-progress: true
 
 jobs:
